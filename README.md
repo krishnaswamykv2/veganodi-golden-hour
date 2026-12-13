@@ -43,13 +43,17 @@ roadside poles ─LoRa/MQTT─► Control Station desk (:8100) ◄────�
 
 ## Setup and run (Windows, PowerShell)
 
-You need Python 3.10+ and Node.js 18+.
+You need Python 3.10+ (tested on Windows 11 with Python 3.14 and 3.15), Node.js 18+, Git, and internet access for the first install.
 
 ```powershell
-cd veganodi
+git clone https://github.com/krishnaswamykv2/veganodi-golden-hour.git
+cd veganodi-golden-hour
 python -m venv venv
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
 .\venv\Scripts\python.exe -m pip install -r control_station\requirements.txt
+
+# one-time: download the YOLOv8n weights (about 6 MB, from Ultralytics) into the repo folder
+.\venv\Scripts\python.exe -c "from ultralytics import YOLO; YOLO('yolov8n.pt')"
 
 # everything: synthetic demo crash + simulated roadside poles
 .\venv\Scripts\python.exe start_all.py --mode demo --with-poles
@@ -62,8 +66,15 @@ python -m venv venv
 
 # tests and evaluation
 .\venv\Scripts\python.exe -m pytest tests -q
-.\venv\Scripts\python.exe -m eval.run_all            # writes results/metrics.md
+.\venv\Scripts\python.exe -m eval.run_all --video <your-clip.mp4>           # rewrites results/metrics.md
+.\venv\Scripts\python.exe -m eval.fps_bench --source <your-clip.mp4>        # FPS: imgsz 640 / 320 / NCNN
 ```
+
+Evaluation notes:
+- The test clip behind the published FPS figures (`accident.mp4`) is **not included** in this repository. Use your own clip.
+- `eval.run_all` without `--video` reports the single FPS run as SKIPPED in the rewritten `results/metrics.md`.
+- The NCNN configuration needs `pip install ncnn pnnx`; these are not in `requirements.txt`.
+- Each demo or replay run appends its camera-to-desk timing to `data/camera_to_desk.jsonl`.
 
 The first run installs the website packages (`npm install` in `frontend/`). Optional: `GEMINI_API_KEY` for AI reports and chat. Without it, template reports are used. Never commit `.env`.
 
