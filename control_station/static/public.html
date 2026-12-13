@@ -1,0 +1,1281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veganodi Live Road Alerts</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  // Instant theme detection before render to avoid flash
+  (function() {
+    try {
+      const saved = localStorage.getItem("vg_theme");
+      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const theme = (saved === "light" || saved === "dark") ? saved : (prefersDark ? "dark" : "light");
+      document.documentElement.setAttribute("data-theme", theme);
+    } catch (e) {}
+  })();
+</script>
+<style>
+  :root, :root[data-theme="dark"] {
+    --bg: #0b0f14;
+    --panel: #131b23;
+    --panel-elevated: #1a2530;
+    --panel-hover: #1e2a36;
+    --line: #22313f;
+    --line-light: #2d4154;
+    --text: #f0f6fc;
+    --text-dim: #c9d1d9;
+    --muted: #8b98a5;
+    --accent: #2dd4a7;
+    --accent-bg: rgba(45, 212, 167, 0.12);
+    --crash: #ef4444;
+    --crash-bg: rgba(239, 68, 68, 0.18);
+    --crash-banner: #7f1d1d;
+    --ok: #22c55e;
+    --ok-bg: rgba(34, 197, 94, 0.15);
+    --off: #64748b;
+    --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+    --focus-ring: 0 0 0 2px var(--accent);
+  }
+
+  :root[data-theme="light"] {
+    --bg: #f8fafc;
+    --panel: #ffffff;
+    --panel-elevated: #f1f5f9;
+    --panel-hover: #e2e8f0;
+    --line: #e2e8f0;
+    --line-light: #cbd5e1;
+    --text: #0f172a;
+    --text-dim: #334155;
+    --muted: #64748b;
+    --accent: #0d9488;
+    --accent-bg: rgba(13, 148, 136, 0.12);
+    --crash: #dc2626;
+    --crash-bg: rgba(220, 38, 38, 0.12);
+    --crash-banner: #fee2e2;
+    --ok: #16a34a;
+    --ok-bg: rgba(22, 163, 74, 0.12);
+    --off: #94a3b8;
+    --shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+    --focus-ring: 0 0 0 2px var(--accent);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Accessible focus states */
+  button:focus-visible, a:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+
+  /* Header */
+  header {
+    padding: 10px 18px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    z-index: 100;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .brand-icon {
+    font-size: 20px;
+    line-height: 1;
+  }
+  h1 {
+    font-size: 16px;
+    font-weight: 700;
+    margin: 0;
+    letter-spacing: .01em;
+  }
+  .live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 500;
+    background: var(--panel-elevated);
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+  }
+  .live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ok);
+    animation: live-pulse 1.8s infinite;
+  }
+  @keyframes live-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.3; transform: scale(0.85); } }
+
+  .header-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+  }
+
+  .btn-drawer-toggle {
+    background: var(--panel-elevated);
+    border: 1px solid var(--line);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all .15s;
+  }
+  .btn-drawer-toggle:hover { background: var(--panel-hover); border-color: var(--muted); }
+  .btn-drawer-toggle.has-alerts {
+    background: var(--crash-bg);
+    border-color: var(--crash);
+    color: var(--crash);
+  }
+
+  .theme-toggle {
+    display: inline-flex;
+    background: var(--panel-elevated);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 2px;
+  }
+  .theme-toggle button {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    padding: 4px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    transition: all .15s;
+  }
+  .theme-toggle button.active {
+    background: var(--panel);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+  }
+
+  /* Emergency Alert Top Banner */
+  #banner {
+    padding: 9px 18px;
+    font-size: 13px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px solid var(--line);
+    transition: all .3s ease;
+    background: var(--panel-elevated);
+    color: var(--text-dim);
+  }
+  #banner.banner-alert {
+    background: var(--crash-bg);
+    color: var(--crash);
+    border-bottom: 1px solid var(--crash);
+  }
+  #banner.banner-clear {
+    background: var(--ok-bg);
+    color: var(--ok);
+    border-bottom: 1px solid var(--ok);
+  }
+  .banner-msg {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+  }
+  .btn-show-me {
+    background: var(--crash);
+    color: #ffffff;
+    border: none;
+    padding: 4px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform .15s;
+  }
+  .btn-show-me:hover { filter: brightness(1.1); transform: scale(1.02); }
+
+  /* Map Container */
+  .map-wrap {
+    flex: 1;
+    position: relative;
+    min-height: 0;
+  }
+  #map {
+    width: 100%;
+    height: 100%;
+    background: #080c10;
+  }
+  .darktiles {
+    filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
+  }
+  #map.notiles::after {
+    content: "Map tiles unavailable (offline?) — incident markers still shown";
+    position: absolute;
+    top: 12px;
+    left: 60px;
+    z-index: 1000;
+    font-size: 12px;
+    color: var(--muted);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    padding: 6px 12px;
+    border-radius: 6px;
+    box-shadow: var(--shadow);
+  }
+
+  /* Google Maps Style Layers Widget */
+  .layers-widget {
+    position: absolute;
+    bottom: 20px;
+    left: 16px;
+    z-index: 1000;
+  }
+  .layers-btn {
+    background: var(--panel);
+    border: 1px solid var(--line-light);
+    border-radius: 10px;
+    padding: 3px;
+    width: 54px;
+    height: 54px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    transition: all .2s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    user-select: none;
+  }
+  .layers-btn:hover {
+    transform: translateY(-2px);
+    border-color: var(--accent);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+  }
+  .layers-btn-thumb {
+    width: 44px;
+    height: 28px;
+    border-radius: 6px;
+    background-size: cover;
+    background-position: center;
+    background-color: var(--panel-elevated);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border: 1px solid var(--line);
+  }
+  .layers-btn-text {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text);
+    margin-top: 2px;
+    line-height: 1;
+    letter-spacing: .02em;
+  }
+
+  .layers-panel {
+    position: absolute;
+    bottom: 64px;
+    left: 0;
+    width: 260px;
+    background: var(--panel);
+    border: 1px solid var(--line-light);
+    border-radius: 12px;
+    padding: 14px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+    display: none;
+    flex-direction: column;
+    gap: 12px;
+    z-index: 1050;
+    animation: panel-pop .2s ease-out;
+  }
+  @keyframes panel-pop {
+    from { opacity: 0; transform: scale(0.96) translateY(6px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .layers-panel.open { display: flex; }
+
+  .layers-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 8px;
+  }
+  .layers-panel-close {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 18px;
+    cursor: pointer;
+    padding: 2px 6px;
+    line-height: 1;
+    border-radius: 4px;
+  }
+  .layers-panel-close:hover { color: var(--text); background: var(--panel-hover); }
+
+  .layers-group-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--muted);
+  }
+
+  .basemap-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .bm-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 8px;
+    border: 2px solid transparent;
+    transition: all .15s;
+    background: var(--panel-elevated);
+    user-select: none;
+  }
+  .bm-card:hover { border-color: var(--muted); }
+  .bm-card.active {
+    border-color: var(--accent);
+    background: var(--accent-bg);
+  }
+  .bm-thumb {
+    width: 100%;
+    height: 48px;
+    border-radius: 6px;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--panel-hover);
+    border: 1px solid var(--line);
+  }
+  .bm-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .bm-swatch {
+    width: 100%;
+    height: 100%;
+  }
+  .default-swatch { background: linear-gradient(135deg, #94a3b8 0%, #cbd5e1 50%, #e2e8f0 100%); }
+  .satellite-swatch { background: linear-gradient(135deg, #1e3a2f 0%, #172554 50%, #064e3b 100%); }
+
+  .bm-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-dim);
+  }
+  .bm-card.active .bm-label {
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .overlays-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .overlay-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--text);
+    transition: background .15s;
+    user-select: none;
+  }
+  .overlay-item:hover { background: var(--panel-hover); }
+  .overlay-item input[type="checkbox"] {
+    width: auto;
+    margin: 0;
+    cursor: pointer;
+  }
+  .ov-icon { font-size: 14px; width: 18px; text-align: center; }
+  .ov-label { flex: 1; font-weight: 500; }
+
+  /* Legend */
+  .legend {
+    position: absolute;
+    bottom: 84px;
+    left: 16px;
+    z-index: 999;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 12px;
+    box-shadow: var(--shadow);
+    max-width: 280px;
+    pointer-events: auto;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 5px;
+    color: var(--text-dim);
+  }
+  .legend-item:last-child { margin-bottom: 0; }
+  .legend-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* Pulsing Radar Ring for Public Map */
+  .public-radar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 2px solid var(--crash);
+    position: absolute;
+    left: -18px;
+    top: -18px;
+    animation: pub-radar-expand 1.8s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+    pointer-events: none;
+  }
+  @keyframes pub-radar-expand {
+    0% { transform: scale(0.3); opacity: 1; }
+    70% { transform: scale(2.8); opacity: 0.3; }
+    100% { transform: scale(3.5); opacity: 0; }
+  }
+
+  /* Active Alerts Drawer */
+  .alerts-drawer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 340px;
+    max-width: 85vw;
+    background: var(--panel);
+    border-left: 1px solid var(--line);
+    box-shadow: var(--shadow);
+    z-index: 1500;
+    display: flex;
+    flex-direction: column;
+    transform: translateX(100%);
+    transition: transform .25s ease-out;
+  }
+  .alerts-drawer.open {
+    transform: translateX(0);
+  }
+  .drawer-header {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .drawer-header h2 {
+    font-size: 14px;
+    margin: 0;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--text);
+  }
+  .drawer-close {
+    background: transparent;
+    border: none;
+    font-size: 20px;
+    color: var(--muted);
+    cursor: pointer;
+    padding: 2px 6px;
+  }
+  .drawer-close:hover { color: var(--text); }
+  .drawer-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .alert-card {
+    background: var(--panel-elevated);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--crash);
+    border-radius: 8px;
+    padding: 12px;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .alert-card:hover { background: var(--panel-hover); border-color: var(--muted); }
+  .alert-card-title {
+    font-weight: 700;
+    font-size: 14px;
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  .alert-card-loc { font-size: 12px; color: var(--text-dim); }
+  .alert-card-time { font-size: 11px; color: var(--muted); margin-top: 6px; }
+
+  /* Popup Customization */
+  .leaflet-popup-content-wrapper {
+    background: var(--panel) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--line-light) !important;
+    border-radius: 12px !important;
+    box-shadow: var(--shadow) !important;
+    font-family: inherit !important;
+    padding: 4px 6px;
+  }
+  .leaflet-popup-tip {
+    background: var(--panel) !important;
+  }
+  .popup-body {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .popup-title {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .popup-alert-box {
+    margin-top: 8px;
+    padding: 8px 10px;
+    background: var(--crash-bg);
+    border-radius: 6px;
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--crash);
+  }
+
+  /* Toasts */
+  #toasts {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 4000;
+    pointer-events: none;
+    max-width: 340px;
+  }
+  .toast {
+    pointer-events: auto;
+    background: var(--panel-elevated);
+    border: 1px solid var(--line-light);
+    color: var(--text);
+    padding: 10px 14px;
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    animation: slide-in 0.25s ease-out;
+  }
+  .toast.toast-warn { border-left: 4px solid #f59e0b; }
+  .toast.toast-info { border-left: 4px solid var(--accent); }
+  @keyframes slide-in { from { transform: translateY(12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+  /* Responsive for phones */
+  @media (max-width: 600px) {
+    header { padding: 8px 12px; }
+    h1 { font-size: 14px; }
+    #banner { font-size: 12px; padding: 8px 12px; }
+    .legend { bottom: 74px; left: 12px; max-width: 230px; font-size: 11px; }
+    .layers-widget { bottom: 16px; left: 12px; }
+    .layers-panel {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      width: 100%;
+      border-radius: 16px 16px 0 0;
+      z-index: 2500;
+      max-height: 75vh;
+      overflow-y: auto;
+      padding: 16px 18px 24px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="brand-icon">🛡️</span>
+    <h1>Veganodi · Live Road Alerts</h1>
+  </div>
+
+  <span class="live-pill"><span class="live-dot"></span>Real-time Live</span>
+
+  <div class="header-controls">
+    <button id="drawerToggleBtn" class="btn-drawer-toggle" aria-label="Toggle active incident list">
+      <span>🚨 Alerts</span> (<span id="alertCountBadge">0</span>)
+    </button>
+
+    <div class="theme-toggle" role="group" aria-label="Theme switcher">
+      <button id="themeLightBtn" title="Light theme">☀️</button>
+      <button id="themeDarkBtn" title="Dark theme">🌙</button>
+      <button id="themeAutoBtn" title="System theme">💻</button>
+    </div>
+  </div>
+</header>
+
+<!-- Emergency Top Banner -->
+<div id="banner" class="banner-clear" role="alert">
+  <div class="banner-msg">
+    <span id="bannerIcon">✓</span>
+    <span id="bannerText">All monitored routes are currently clear. Edge AI poles active.</span>
+  </div>
+  <button id="showMeBtn" class="btn-show-me" style="display:none;">Show me</button>
+</div>
+
+<div class="map-wrap">
+  <div id="map"></div>
+
+  <!-- Google Maps Style Layers Control -->
+  <div class="layers-widget" id="layersWidget">
+    <button id="layersBtn" class="layers-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="Layers & Base maps" title="Layers & Base maps (L)">
+      <div class="layers-btn-thumb" id="layersBtnThumb"></div>
+      <span class="layers-btn-text">Layers</span>
+    </button>
+
+    <div id="layersPanel" class="layers-panel" role="dialog" aria-label="Base maps and overlays">
+      <div class="layers-panel-header">
+        <span>Map layers</span>
+        <button class="layers-panel-close" id="layersPanelCloseBtn" aria-label="Close layers panel">×</button>
+      </div>
+
+      <div class="layers-group-title">Base map</div>
+      <div class="basemap-grid">
+        <div class="bm-card" data-bm="default" tabindex="0" role="button" aria-label="Default street map">
+          <div class="bm-thumb">
+            <img src="https://tile.openstreetmap.org/13/4814/3742.png" alt="Default" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+            <div class="bm-swatch default-swatch" style="display:none;"></div>
+          </div>
+          <span class="bm-label">Default</span>
+        </div>
+
+        <div class="bm-card" data-bm="satellite" tabindex="0" role="button" aria-label="Satellite imagery">
+          <div class="bm-thumb">
+            <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/13/3742/4814" alt="Satellite" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+            <div class="bm-swatch satellite-swatch" style="display:none;"></div>
+          </div>
+          <span class="bm-label">Satellite</span>
+        </div>
+      </div>
+
+      <div class="layers-group-title">Map details</div>
+      <div class="overlays-list">
+        <label class="overlay-item">
+          <input type="checkbox" id="ovActive" checked>
+          <span class="ov-icon">🚨</span>
+          <span class="ov-label">Active incidents (300 m)</span>
+        </label>
+        <label class="overlay-item">
+          <input type="checkbox" id="ovCleared" checked>
+          <span class="ov-icon">✓</span>
+          <span class="ov-label">Recently cleared (24 h)</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Legend -->
+  <div class="legend" id="mapLegend">
+    <div id="legItemActive" class="legend-item">
+      <span class="legend-dot" style="background:var(--crash); border:2px solid var(--crash);"></span>
+      <span><b>Active Incident (300 m)</b> — Avoid area, give way to emergency response</span>
+    </div>
+    <div id="legItemCleared" class="legend-item">
+      <span class="legend-dot" style="background:var(--off); opacity:0.6;"></span>
+      <span><b>Cleared (Past 24 h)</b> — Safe to proceed</span>
+    </div>
+  </div>
+
+  <!-- Active Alerts Drawer -->
+  <div class="alerts-drawer" id="alertsDrawer" aria-label="List of active road alerts">
+    <div class="drawer-header">
+      <h2>Active Road Alerts</h2>
+      <button class="drawer-close" id="drawerCloseBtn" aria-label="Close drawer">×</button>
+    </div>
+    <div class="drawer-list" id="drawerList"></div>
+  </div>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+
+<script>
+// State
+const state = new Map();
+let currentTheme = "system";
+let currentBaseMap = "default";
+const overlays = {
+  active: true,
+  cleared: true
+};
+
+function esc(str) {
+  if (str == null) return "";
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+try {
+  const savedT = localStorage.getItem("vg_theme");
+  if (savedT) currentTheme = savedT;
+  const savedBm = localStorage.getItem("vg_public_basemap");
+  if (savedBm && ["default", "satellite"].includes(savedBm)) currentBaseMap = savedBm;
+  const savedOv = localStorage.getItem("vg_public_overlays");
+  if (savedOv) Object.assign(overlays, JSON.parse(savedOv));
+} catch (e) {}
+
+const $ = id => document.getElementById(id);
+const ago = t => {
+  const s = Math.max(0, Math.round(Date.now() / 1000 - t));
+  return s < 60 ? s + "s ago" : s < 3600 ? Math.round(s / 60) + "m ago" : Math.round(s / 3600) + "h ago";
+};
+
+function showToast(message, type = "info") {
+  const container = $("toasts");
+  const el = document.createElement("div");
+  el.className = `toast toast-${type}`;
+  el.innerHTML = `<span>${type === "warn" ? "⚠️" : "ℹ️"}</span><span>${esc(message)}</span>`;
+  container.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = "0";
+    el.style.transform = "translateY(10px)";
+    setTimeout(() => el.remove(), 300);
+  }, 3500);
+}
+
+const PLAIN_LABELS = {
+  crash: "Road Accident",
+  distress: "Emergency Reported",
+  near_miss: "Road Hazard Reported",
+  test: "System Maintenance"
+};
+
+const PLAIN_ICONS = {
+  crash: "🚗💥",
+  distress: "🚨",
+  near_miss: "⚠️",
+  test: "🛠️"
+};
+
+/* ==========================================================================
+   THEME AND MAP TILE MANAGEMENT
+   ========================================================================== */
+const TILES_DARK = [
+  { url: "https://{s}.basemap.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", attr: "© OpenStreetMap © CARTO", darkFilter: false },
+  { url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", attr: "© OpenStreetMap", darkFilter: true },
+  { url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", attr: "© Esri", darkFilter: true }
+];
+
+const TILES_LIGHT = [
+  { url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", attr: "© OpenStreetMap", darkFilter: false },
+  { url: "https://{s}.basemap.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", attr: "© OpenStreetMap © CARTO", darkFilter: false },
+  { url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", attr: "© Esri", darkFilter: false }
+];
+
+let defaultTileIdx = 0, defaultTileErrors = 0, defaultTileOk = false;
+let activeBaseLayers = [];
+let satelliteErrors = 0, satelliteOk = false;
+
+function getEffectiveTheme() {
+  if (currentTheme === "dark" || currentTheme === "light") return currentTheme;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function applyTheme(theme) {
+  currentTheme = theme;
+  try { localStorage.setItem("vg_theme", theme); } catch (e) {}
+  const eff = getEffectiveTheme();
+  document.documentElement.setAttribute("data-theme", eff);
+
+  $("themeLightBtn").classList.toggle("active", theme === "light");
+  $("themeDarkBtn").classList.toggle("active", theme === "dark");
+  $("themeAutoBtn").classList.toggle("active", theme === "system");
+
+  if (currentBaseMap === "default") {
+    setBaseMap("default", false);
+  }
+  redrawAllMarkers();
+}
+
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+  if (currentTheme === "system") applyTheme("system");
+});
+
+$("themeLightBtn").onclick = () => applyTheme("light");
+$("themeDarkBtn").onclick = () => applyTheme("dark");
+$("themeAutoBtn").onclick = () => applyTheme("system");
+
+const map = L.map("map", { zoomControl: true }).setView([12.967, 80.150], 13);
+
+function clearActiveBaseLayers() {
+  activeBaseLayers.forEach(l => map.removeLayer(l));
+  activeBaseLayers = [];
+  $("map").classList.remove("notiles");
+}
+
+function useDefaultTiles(idx = 0) {
+  clearActiveBaseLayers();
+  const eff = getEffectiveTheme();
+  const list = (eff === "dark") ? TILES_DARK : TILES_LIGHT;
+  defaultTileIdx = Math.min(idx, list.length - 1);
+  const t = list[defaultTileIdx];
+  defaultTileErrors = 0;
+  defaultTileOk = false;
+
+  const layer = L.tileLayer(t.url, {
+    attribution: t.attr,
+    maxZoom: 19,
+    className: t.darkFilter ? "darktiles" : ""
+  })
+  .on("tileload", () => {
+    defaultTileOk = true;
+    $("map").classList.remove("notiles");
+  })
+  .on("tileerror", () => {
+    if (defaultTileOk) return;
+    if (++defaultTileErrors >= 4 && defaultTileIdx < list.length - 1) {
+      useDefaultTiles(++defaultTileIdx);
+    } else if (defaultTileErrors >= 4) {
+      $("map").classList.add("notiles");
+    }
+  });
+
+  layer.addTo(map);
+  activeBaseLayers.push(layer);
+}
+
+function setBaseMap(id, isFallback = false) {
+  if (!["default", "satellite"].includes(id)) id = "default";
+  currentBaseMap = id;
+  try { localStorage.setItem("vg_public_basemap", id); } catch (e) {}
+
+  clearActiveBaseLayers();
+
+  if (id === "default") {
+    useDefaultTiles(0);
+  } else if (id === "satellite") {
+    satelliteErrors = 0;
+    satelliteOk = false;
+    const layer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+      attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics",
+      maxZoom: 19
+    })
+    .on("tileload", () => { satelliteOk = true; })
+    .on("tileerror", () => {
+      if (satelliteOk) return;
+      if (++satelliteErrors >= 4) {
+        showToast("Satellite map tiles failed to load. Falling back to Default.", "warn");
+        setBaseMap("default", true);
+      }
+    });
+    layer.addTo(map);
+    activeBaseLayers.push(layer);
+  }
+
+  updateBaseMapUI();
+}
+
+function updateBaseMapUI() {
+  document.querySelectorAll(".bm-card").forEach(c => {
+    c.classList.toggle("active", c.dataset.bm === currentBaseMap);
+  });
+  updateLayersBtnThumb();
+}
+
+function updateLayersBtnThumb() {
+  const el = $("layersBtnThumb");
+  if (!el) return;
+  const isDark = getEffectiveTheme() === "dark";
+  const url = currentBaseMap === "satellite"
+    ? "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/13/3742/4814"
+    : (isDark
+        ? "https://a.basemap.cartocdn.com/dark_all/13/4814/3742.png"
+        : "https://tile.openstreetmap.org/13/4814/3742.png");
+  el.style.backgroundImage = `url('${url}')`;
+}
+
+setBaseMap(currentBaseMap);
+new ResizeObserver(() => map.invalidateSize()).observe($("map"));
+
+// Layer Groups
+const activeLayers = L.layerGroup().addTo(map);
+const clearedLayers = L.layerGroup().addTo(map);
+
+function setPublicOverlay(name, enabled) {
+  overlays[name] = enabled;
+  try { localStorage.setItem("vg_public_overlays", JSON.stringify(overlays)); } catch (e) {}
+
+  if (name === "active") {
+    if (enabled && !map.hasLayer(activeLayers)) map.addLayer(activeLayers);
+    else if (!enabled && map.hasLayer(activeLayers)) map.removeLayer(activeLayers);
+  } else if (name === "cleared") {
+    if (enabled && !map.hasLayer(clearedLayers)) map.addLayer(clearedLayers);
+    else if (!enabled && map.hasLayer(clearedLayers)) map.removeLayer(clearedLayers);
+  }
+
+  updatePublicLayersUI();
+  updatePublicLegend();
+}
+
+function updatePublicLayersUI() {
+  $("ovActive").checked = overlays.active;
+  $("ovCleared").checked = overlays.cleared;
+}
+
+$("ovActive").onchange = e => setPublicOverlay("active", e.target.checked);
+$("ovCleared").onchange = e => setPublicOverlay("cleared", e.target.checked);
+
+document.querySelectorAll(".bm-card").forEach(card => {
+  card.onclick = () => setBaseMap(card.dataset.bm);
+  card.onkeydown = e => { if (e.key === "Enter" || e.key === " ") setBaseMap(card.dataset.bm); };
+});
+
+function toggleLayersPanel() {
+  const panel = $("layersPanel");
+  const isOpen = panel.classList.toggle("open");
+  $("layersBtn").setAttribute("aria-expanded", String(isOpen));
+}
+function openLayersPanel() {
+  $("layersPanel").classList.add("open");
+  $("layersBtn").setAttribute("aria-expanded", "true");
+}
+function closeLayersPanel() {
+  $("layersPanel").classList.remove("open");
+  $("layersBtn").setAttribute("aria-expanded", "false");
+}
+
+let hoverTimer = null;
+$("layersWidget").onmouseenter = () => {
+  if (window.innerWidth > 900) {
+    clearTimeout(hoverTimer);
+    openLayersPanel();
+  }
+};
+$("layersWidget").onmouseleave = () => {
+  if (window.innerWidth > 900) {
+    hoverTimer = setTimeout(closeLayersPanel, 300);
+  }
+};
+$("layersBtn").onclick = e => {
+  e.stopPropagation();
+  toggleLayersPanel();
+};
+$("layersPanelCloseBtn").onclick = e => {
+  e.stopPropagation();
+  closeLayersPanel();
+};
+
+document.addEventListener("click", e => {
+  const widget = $("layersWidget");
+  if (widget && !widget.contains(e.target)) {
+    closeLayersPanel();
+  }
+});
+
+window.addEventListener("keydown", e => {
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+  if (e.key === "l" || e.key === "L") {
+    e.preventDefault();
+    toggleLayersPanel();
+  } else if (e.key === "Escape") {
+    closeLayersPanel();
+  }
+});
+
+function updatePublicLegend() {
+  $("legItemActive").style.display = overlays.active ? "flex" : "none";
+  $("legItemCleared").style.display = overlays.cleared ? "flex" : "none";
+  $("mapLegend").style.display = (overlays.active || overlays.cleared) ? "block" : "none";
+}
+
+/* ==========================================================================
+   INCIDENT RENDERING & POPUPS
+   ========================================================================== */
+const markerItems = new Map(); // id -> { circle, marker, radar, incident }
+let initialFitted = false;
+
+function redrawAllMarkers() {
+  const list = [...markerItems.values()].map(item => item.incident);
+  for (const inc of list) {
+    upsert(inc);
+  }
+}
+
+function upsert(i) {
+  if (i.type === "test") return;
+
+  const active = (i.status === "confirmed");
+  const isResolved = (i.status === "resolved");
+
+  const existing = markerItems.get(i.id);
+  if (existing) {
+    if (existing.circle) {
+      activeLayers.removeLayer(existing.circle);
+      clearedLayers.removeLayer(existing.circle);
+    }
+    if (existing.marker) {
+      activeLayers.removeLayer(existing.marker);
+      clearedLayers.removeLayer(existing.marker);
+    }
+    if (existing.radar) {
+      activeLayers.removeLayer(existing.radar);
+    }
+    markerItems.delete(i.id);
+  }
+
+  const ageHours = (Date.now() / 1000 - i.created_at) / 3600;
+  const fadeOpacity = Math.max(0.12, 0.45 - (ageHours / 24) * 0.35);
+
+  const radius = 300;
+  const color = active ? "#dc2626" : "#64748b";
+  const fillOpacity = active ? 0.22 : (fadeOpacity * 0.3);
+
+  const targetGroup = active ? activeLayers : clearedLayers;
+
+  // 1) 300 m Avoid Area Circle
+  const circle = L.circle([i.lat, i.lon], {
+    radius: radius,
+    color: color,
+    weight: active ? 2.5 : 1.5,
+    fillColor: color,
+    fillOpacity: fillOpacity,
+    dashArray: active ? null : "4, 4"
+  }).addTo(targetGroup);
+
+  // 2) Pulsing Radar Wave on Active Incidents
+  let radarMarker = null;
+  if (active) {
+    const radarIcon = L.divIcon({
+      className: "pub-radar-wrap",
+      html: '<div class="public-radar"></div>',
+      iconSize: [0, 0]
+    });
+    radarMarker = L.marker([i.lat, i.lon], { icon: radarIcon, interactive: false }).addTo(targetGroup);
+  }
+
+  // 3) Center Marker
+  const marker = L.circleMarker([i.lat, i.lon], {
+    radius: active ? 10 : 7,
+    color: color,
+    fillColor: color,
+    weight: active ? 3 : 2,
+    fillOpacity: active ? 0.95 : fadeOpacity
+  }).addTo(targetGroup);
+
+  const timeStr = new Date(i.created_at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const popupHtml = `
+    <div class="popup-body">
+      <div class="popup-title">
+        <span>${PLAIN_ICONS[i.type] || "⚠️"}</span>
+        <span>${esc(PLAIN_LABELS[i.type] || "Road Alert")}</span>
+      </div>
+      <div style="color:var(--text-dim); margin-bottom:4px;">
+        📍 <b>${esc(i.zone)}</b>, ${esc(i.city)}
+      </div>
+      <div style="color:var(--muted); font-size:12px;">
+        Reported: Today at ${timeStr} (${ago(i.created_at)})
+      </div>
+      ${active ? `
+        <div class="popup-alert-box">
+          ⚠️ Emergency services informed — avoid the area and give way.
+        </div>
+      ` : `
+        <div style="margin-top:6px; font-size:12px; color:var(--ok); font-weight:600;">
+          ✓ Cleared — Road clear to proceed.
+        </div>
+      `}
+    </div>
+  `;
+
+  circle.bindPopup(popupHtml);
+  marker.bindPopup(popupHtml);
+
+  markerItems.set(i.id, { circle, marker, radar: radarMarker, incident: i });
+
+  updateBannerAndDrawer();
+
+  if (!initialFitted && active) {
+    map.setView([i.lat, i.lon], 15);
+    initialFitted = true;
+  }
+}
+
+/* ==========================================================================
+   BANNER & ACTIVE ALERTS DRAWER
+   ========================================================================== */
+function updateBannerAndDrawer() {
+  const activeList = [...state.values()]
+    .filter(i => i.status === "confirmed" && i.type !== "test")
+    .sort((a, b) => b.created_at - a.created_at);
+
+  const bannerEl = $("banner");
+  const showMeBtn = $("showMeBtn");
+  const badgeEl = $("alertCountBadge");
+  const drawerBtn = $("drawerToggleBtn");
+  const drawerList = $("drawerList");
+
+  badgeEl.textContent = activeList.length;
+  drawerBtn.classList.toggle("has-alerts", activeList.length > 0);
+
+  if (activeList.length > 0) {
+    bannerEl.className = "banner-alert";
+    $("bannerIcon").textContent = "🚨";
+    const latest = activeList[0];
+    const locText = latest.zone ? `${esc(latest.zone)}, ${esc(latest.city)}` : esc(latest.city);
+    $("bannerText").innerHTML = `<b>${activeList.length} Active Road Alert${activeList.length > 1 ? 's' : ''}:</b> Caution near ${locText}. Give way to emergency vehicles.`;
+    showMeBtn.style.display = "inline-block";
+
+    showMeBtn.onclick = () => {
+      flyToIncident(latest.id);
+    };
+
+    drawerList.innerHTML = activeList.map(i => `
+      <div class="alert-card" data-id="${i.id}">
+        <div class="alert-card-title">
+          <span>${PLAIN_ICONS[i.type] || "⚠️"} ${esc(PLAIN_LABELS[i.type] || "Road Alert")}</span>
+          <span style="color:var(--crash); font-size:12px;">Active</span>
+        </div>
+        <div class="alert-card-loc">📍 ${esc(i.zone)}, ${esc(i.city)}</div>
+        <div class="alert-card-time">Reported ${ago(i.created_at)}</div>
+      </div>
+    `).join("");
+
+    drawerList.querySelectorAll(".alert-card").forEach(c => {
+      c.onclick = () => {
+        flyToIncident(+c.dataset.id);
+        closeDrawer();
+      };
+    });
+  } else {
+    bannerEl.className = "banner-clear";
+    $("bannerIcon").textContent = "✓";
+    $("bannerText").textContent = "All monitored routes are currently clear. Edge AI poles active.";
+    showMeBtn.style.display = "none";
+
+    drawerList.innerHTML = `
+      <div style="padding:24px 16px; text-align:center; color:var(--muted)">
+        <div style="font-size:28px; margin-bottom:8px">✓</div>
+        <b>No Active Road Alerts</b>
+        <div style="font-size:12px; margin-top:4px">Traffic and monitored road segments are safe.</div>
+      </div>
+    `;
+  }
+}
+
+function flyToIncident(iid) {
+  const item = markerItems.get(iid);
+  if (item && item.incident) {
+    map.flyTo([item.incident.lat, item.incident.lon], 16, { duration: 1 });
+    setTimeout(() => {
+      item.marker.openPopup();
+    }, 1000);
+  }
+}
+
+$("drawerToggleBtn").onclick = () => {
+  $("alertsDrawer").classList.toggle("open");
+};
+$("drawerCloseBtn").onclick = () => {
+  $("alertsDrawer").classList.remove("open");
+};
+function closeDrawer() {
+  $("alertsDrawer").classList.remove("open");
+}
+
+/* ==========================================================================
+   DATA LOADING & WEBSOCKET SYNC
+   ========================================================================== */
+fetch("/api/public/incidents?hours=24")
+  .then(r => r.json())
+  .then(rows => {
+    rows.forEach(i => {
+      state.set(i.id, i);
+      upsert(i);
+    });
+    updateBannerAndDrawer();
+  })
+  .catch(() => {});
+
+function connect() {
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  const ws = new WebSocket(`${proto}://${location.host}/ws/public`);
+
+  ws.onmessage = ev => {
+    try {
+      const m = JSON.parse(ev.data);
+      if (m.kind === "incident") {
+        state.set(m.incident.id, m.incident);
+        upsert(m.incident);
+      }
+    } catch (e) {}
+  };
+
+  ws.onclose = () => setTimeout(connect, 3000);
+}
+connect();
+
+updatePublicLayersUI();
+updatePublicLegend();
+setInterval(updateBannerAndDrawer, 20000);
+</script>
+</body>
+</html>

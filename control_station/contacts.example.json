@@ -1,0 +1,67 @@
+{
+  "_about": "Example contact book with FAKE numbers. Copy to contacts.json (gitignored) and put real numbers there.",
+  "chennai": {
+    "*": [
+      {
+        "role": "ambulance",
+        "name": "108 dispatch (demo)",
+        "phone": "+91-90000-00001"
+      },
+      {
+        "role": "police",
+        "name": "Traffic police control (demo)",
+        "phone": "+91-90000-00002"
+      },
+      {
+        "role": "fire",
+        "name": "Fire & Rescue (demo)",
+        "phone": "+91-90000-00003"
+      }
+    ],
+    "gst-road": [
+      {
+        "role": "traffic",
+        "name": "GST Road traffic desk (demo)",
+        "phone": "+91-90000-00004"
+      }
+    ]
+  },
+  "coimbatore": {
+    "*": [
+      {
+        "role": "ambulance",
+        "name": "108 dispatch (demo)",
+        "phone": "+91-90000-00001"
+      },
+      {
+        "role": "police",
+        "name": "Traffic police control (demo)",
+        "phone": "+91-90000-00002"
+      },
+      {
+        "role": "fire",
+        "name": "Fire & Rescue (demo)",
+        "phone": "+91-90000-00003"
+      }
+    ]
+  },
+  "trichy": {
+    "*": [
+      {
+        "role": "ambulance",
+        "name": "108 dispatch (demo)",
+        "phone": "+91-90000-00001"
+      },
+      {
+        "role": "police",
+        "name": "Trichy traffic police (demo)",
+        "phone": "+91-90000-00002"
+      },
+      {
+        "role": "fire",
+        "name": "Fire & Rescue (demo)",
+        "phone": "+91-90000-00003"
+      }
+    ]
+  }
+}

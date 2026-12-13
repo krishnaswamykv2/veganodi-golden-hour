@@ -1,0 +1,48 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+pyvenv.cfg
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# Runtime state written by the pipeline (regenerated every run)
+status.json
+detections.jsonl
+incidents_log.jsonl
+activity_log.jsonl
+incident_state.json
+control_gate.json
+*.tmp
+latest_frame.jpg
+latest_frame_display.jpg
+near_miss_ledger.csv
+near_miss_ledger_demo.csv
+incident_evidence/*.jpg
+
+# Secrets
+.env
+
+# Models
+*.pt
+
+# Control Station runtime data
+control_station/veganodi.db
+control_station/evidence/
+scene_updates.jsonl
+hospital_capacity.json
+police_cases.json
+sos_requests.json
+venv/
+node_modules/
+__pycache__/
+.env
+
+# Exported models (made by eval/fps_bench.py)
+*_ncnn_model/
+
+# Real SMS contact numbers (use control_station/contacts.example.json as the template)
+control_station/contacts.json

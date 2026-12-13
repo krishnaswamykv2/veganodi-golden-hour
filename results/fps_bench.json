@@ -1,0 +1,138 @@
+{
+  "generated": "2026-12-13T12:49:09",
+  "video": "accident.mp4",
+  "machine": "Windows-11-10.0.26300-SP0 \u00b7 Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+  "repeats": 3,
+  "configs": [
+    {
+      "key": "a",
+      "label": "current settings: yolov8n.pt, imgsz 640 (Ultralytics default)",
+      "runs": [
+        {
+          "name": "Detection + tracking FPS",
+          "status": "ok",
+          "fps": 26.98,
+          "frames": 222,
+          "imgsz": 640,
+          "model": "yolov8n.pt",
+          "line": "27.0 FPS over 222 frames of accident.mp4 (first 5 frames as warm-up)",
+          "cpu_perf_pct": 176
+        },
+        {
+          "name": "Detection + tracking FPS",
+          "status": "ok",
+          "fps": 27.92,
+          "frames": 222,
+          "imgsz": 640,
+          "model": "yolov8n.pt",
+          "line": "27.9 FPS over 222 frames of accident.mp4 (first 5 frames as warm-up)",
+          "cpu_perf_pct": 175
+        },
+        {
+          "name": "Detection + tracking FPS",
+          "status": "ok",
+          "fps": 27.8,
+          "frames": 222,
+          "imgsz": 640,
+          "model": "yolov8n.pt",
+          "line": "27.8 FPS over 222 frames of accident.mp4 (first 5 frames as warm-up)",
+          "cpu_perf_pct": 175
+        }
+      ],
+      "median_fps": 27.8
+    },
+    {
+      "key": "b",
+      "label": "yolov8n.pt, imgsz 320",
+      "runs": [
+        {
+          "name": "Detection + tracking FPS",
+          "status": "ok",
+          "fps": 51.63,
+          "frames": 222,
+          "imgsz": 320,
+          "model": "yolov8n.pt",
+          "line": "51.6 FPS over 222 frames of accident.mp4 (first 5 frames as warm-up)",
+          "cpu_perf_pct": 167
+        },
+        {
+          "name": "Detection + tracking FPS",
+          "status": "ok",
+          "fps": 53.96,
+          "frames": 222,
+          "imgsz": 320,
+          "model": "yolov8n.pt",
+          "line": "54.0 FPS over 222 frames of accident.mp4 (first 5 frames as warm-up)",
+          "cpu_perf_pct": 161
+        },
+        {
+          "name": "Detection + tracking FPS",
+          "status": "ok",
+          "fps": 49.62,
+          "frames": 222,
+          "imgsz": 320,
+          "model": "yolov8n.pt",
+          "line": "49.6 FPS over 222 frames of accident.mp4 (first 5 frames as warm-up)",
+          "cpu_perf_pct": 172
+        }
+      ],
+      "median_fps": 51.6
+    },
+    {
+      "key": "c",
+      "label": "yolov8n NCNN export, imgsz 320",
+      "runs": [
+        {
+          "name": "Detection + tracking FPS",
+          "status": "ok",
+          "fps": 47.93,
+          "frames": 222,
+          "imgsz": 320,
+          "model": "yolov8n_ncnn_model",
+          "line": "47.9 FPS over 222 frames of accident.mp4 (first 5 frames as warm-up)",
+          "cpu_perf_pct": 183
+        },
+        {
+          "name": "Detection + tracking FPS",
+          "status": "ok",
+          "fps": 50.17,
+          "frames": 222,
+          "imgsz": 320,
+          "model": "yolov8n_ncnn_model",
+          "line": "50.2 FPS over 222 frames of accident.mp4 (first 5 frames as warm-up)",
+          "cpu_perf_pct": 183
+        },
+        {
+          "name": "Detection + tracking FPS",
+          "status": "ok",
+          "fps": 50.42,
+          "frames": 222,
+          "imgsz": 320,
+          "model": "yolov8n_ncnn_model",
+          "line": "50.4 FPS over 222 frames of accident.mp4 (first 5 frames as warm-up)",
+          "cpu_perf_pct": 179
+        }
+      ],
+      "median_fps": 50.2
+    }
+  ],
+  "ncnn_export_error": null,
+  "gate_checks": [
+    {
+      "fps": 27.8,
+      "confirmations": 1,
+      "votes": [
+        4
+      ],
+      "frames": 111
+    },
+    {
+      "fps": 6.0,
+      "confirmations": 1,
+      "votes": [
+        4
+      ],
+      "frames": 24
+    }
+  ]
+}

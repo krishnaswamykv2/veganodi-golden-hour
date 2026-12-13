@@ -1,0 +1,88 @@
+{
+  "_about": "Impact Speed Triage thresholds (triage.py). Dispatch-support estimate, never a medical diagnosis. None of these values has been validated on this system or on real crash footage. Source notes say only what the source says; the RED/AMBER/GREEN mapping is the team's choice.",
+  "vulnerable_red_kmh": {
+    "value": 30,
+    "rule": "Pedestrian, cyclist or motorcyclist vs a motor vehicle at a closing speed >= this -> RED",
+    "source": "Tingvall C, Haworth N (1999). Vision Zero - an ethical approach to safety and mobility. Monash University Accident Research Centre (MUARC). https://www.monash.edu/muarc/research/our-publications/papers/visionzero: pedestrian tolerance is exceeded above approximately 30 km/h. Rosen E, Sander U (2009). Pedestrian fatality risk as a function of car impact speed. Accident Analysis & Prevention 41(3):536-542. doi:10.1016/j.aap.2009.02.002: fatality risk at 50 km/h is more than twice that at 40 km/h and more than five times that at 30 km/h."
+  },
+  "vulnerable_amber_kmh": {
+    "value": 20,
+    "rule": "Vulnerable road user vs motor vehicle at >= this (and below RED) -> AMBER",
+    "source": "Team choice, not from source. A lower margin below the 30 km/h survivability figure, because uncalibrated speeds carry a large error."
+  },
+  "vulnerable_floor_tier": {
+    "value": "AMBER",
+    "rule": "A confirmed crash that involves a vulnerable road user is never GREEN",
+    "source": "Team choice, not from source. Related field-triage context: Sasser SM et al. (2012). Guidelines for Field Triage of Injured Patients: Recommendations of the National Expert Panel on Field Triage, 2011 (CDC 2011). MMWR Recomm Rep 61(RR-1). https://www.cdc.gov/mmwr/preview/mmwrhtml/rr6101a1.htm : 'Auto v. pedestrian/bicyclist thrown, run over, or with significant (>20 mph) impact' and 'Motorcycle crash >20 mph'. Superseded by the ACS 2021 guideline: Newgard CD et al. (2022). National Guideline for the Field Triage of Injured Patients (ACS 2021). J Trauma Acute Care Surg 93(2). doi:10.1097/TA.0000000000003627: 'Pedestrian/bicycle rider thrown, run over, or with significant impact' and 'Rider separated from transport vehicle with significant impact'; it gives no speed figure."
+  },
+  "head_on_red_kmh": {
+    "value": 70,
+    "rule": "Vehicle vs vehicle, head-on (angle > head_on_min_deg) at >= this -> RED",
+    "source": "European Commission, European Road Safety Observatory. Designing to keep injury severity low (safe-speed table). https://road-safety.transport.ec.europa.eu/european-road-safety-observatory/statistics-and-analysis-archive/roads/designing-keep-injury-severity-low_en: 70 km/h for head-on car-to-car impacts."
+  },
+  "side_red_kmh": {
+    "value": 50,
+    "rule": "Vehicle vs vehicle, side impact (side_min_deg..head_on_min_deg) at >= this -> RED",
+    "source": "European Commission, European Road Safety Observatory. Designing to keep injury severity low (safe-speed table). https://road-safety.transport.ec.europa.eu/european-road-safety-observatory/statistics-and-analysis-archive/roads/designing-keep-injury-severity-low_en: 50 km/h for side impacts."
+  },
+  "rear_red_kmh": {
+    "value": 70,
+    "rule": "Vehicle vs vehicle, rear-end (angle < side_min_deg) at >= this -> RED",
+    "source": "Team choice, not from source. The head-on value is reused as a conservative cap."
+  },
+  "stationary_red_kmh": {
+    "value": 50,
+    "rule": "Vehicle into a (near) stationary vehicle at >= this -> RED (angle not meaningful)",
+    "source": "Team choice, not from source. The side-impact value is reused because the impact direction is unknown."
+  },
+  "vehicle_amber_kmh": {
+    "value": 30,
+    "rule": "Vehicle vs vehicle at >= this (and below RED) -> AMBER; below -> GREEN",
+    "source": "Team choice, not from source."
+  },
+  "head_on_min_deg": {
+    "value": 135,
+    "rule": "Angle between the two headings above this = head-on",
+    "source": "Team choice, not from source."
+  },
+  "side_min_deg": {
+    "value": 45,
+    "rule": "Angle between headings from this to head_on_min_deg = side impact; below = rear-end",
+    "source": "Team choice, not from source."
+  },
+  "stationary_ms": {
+    "value": 1.0,
+    "rule": "An object slower than this (m/s) counts as stationary",
+    "source": "Team choice, not from source."
+  },
+  "window_s": {
+    "value": 1.5,
+    "rule": "Track history frozen at confirmation and used for triage",
+    "source": "Team choice, not from source (matches the gate's 1.5 s confirmation latch)."
+  },
+  "min_samples": {
+    "value": 6,
+    "rule": "Fewer common samples for the pair -> UNKNOWN",
+    "source": "Team choice, not from source."
+  },
+  "min_span_s": {
+    "value": 0.5,
+    "rule": "Shorter tracked span -> UNKNOWN",
+    "source": "Team choice, not from source."
+  },
+  "max_plausible_kmh": {
+    "value": 200,
+    "rule": "Closing speed above this is a tracking error -> UNKNOWN",
+    "source": "Team choice, not from source."
+  },
+  "min_confidence": {
+    "value": 0.35,
+    "rule": "Lower confidence -> UNKNOWN",
+    "source": "Team choice, not from source."
+  },
+  "uncalibrated_factor": {
+    "value": 0.6,
+    "rule": "Confidence multiplier when speeds are not from a homography calibration",
+    "source": "Team choice, not from source."
+  }
+}

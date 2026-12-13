@@ -1,0 +1,36 @@
+# Core API + pipeline
+fastapi>=0.110
+uvicorn[standard]>=0.29
+pydantic>=2.0
+numpy>=1.26
+opencv-python>=4.9
+ultralytics>=8.1
+pillow>=10.0
+
+# Control Station desk (MQTT from roadside poles)
+paho-mqtt>=2.0
+
+# LLM reports, damage assessment, chatbots (Gemini)
+google-genai>=0.3
+google-generativeai>=0.5
+
+# Police case file PDF export
+fpdf2>=2.7
+
+# Optional: older Streamlit dashboard
+streamlit>=1.32
+pandas>=2.0
+plotly>=5.18
+
+# Optional: real emergency calls / OpenAI fallback
+twilio>=9.0
+openai>=1.0
+
+# Optional: local MQTT broker for simulated poles (python start_all.py --with-poles)
+amqtt>=0.11
+# Optional: offline number-plate OCR for police (PLATE_READING=1). Gemini is used first if a key is set.
+# easyocr>=1.7
+
+# Tests (python -m pytest tests -q)
+pytest>=8.0
+httpx>=0.27
